@@ -110,7 +110,7 @@ index if it exists, otherwise the public Wikipedia API (see §11).
 | 5. Evidence retrieval | The *claim used for evidence* is the original text if it has 60 words or fewer, otherwise the headline (or the opening sentences). Backend: local FEVER index if installed, otherwise the public MediaWiki API. Extracted entity names and the normalized claim only add search queries; the original claim is always the first query. | `src/evidence_verifier.py`, `src/wikipedia_api.py`, `src/title_search_v3.py` |
 | 6. Evidence assessment | A handful of relevant sentences (at most 12 from the API, up to 3 per page from the local index; at most 6 pages) go to the LLM, which labels each against the **original** claim and must quote the deciding phrase for SUPPORTS/REFUTES. Labels for sentences that were not retrieved are discarded; decisive labels whose quote is not in the sentence are downgraded to INSUFFICIENT. | `src/evidence_verifier.py` |
 | 7. Interpretation | Rules combine the classifier class and the evidence direction (see §12). | `src/analysis.py` |
-| 8. Display | Eight sections: classification, probabilities, submitted text, events, LLM assessment, evidence, interpretation, technical details. | `app.py` |
+| 8. Display | Nine sections: evidence result, evidence, classification, probabilities, submitted text, events, LLM assessment, interpretation, technical details. The evidence result leads; for text under 100 words the classifier label is shown uncoloured as a writing-style signal only. | `app.py` |
 
 The original text is never replaced. The LLM's `normalized_claim` is displayed and may add one
 extra search query, but it is **not** the claim that evidence is assessed against, because
@@ -532,7 +532,7 @@ calls for identical claims, and the app degrades gracefully if either service is
 python -m unittest discover -s tests -v
 ```
 
-99 tests (verified on Python 3.9, 3.11 and 3.14), none of which use the network or the real Groq API
+101 tests (99 verified on Python 3.9, 3.11 and 3.14; all 101 on 3.12), none of which use the network or the real Groq API
 (urllib and the LLM client are replaced with fakes; caches go to temp directories):
 
 - `tests/test_ingestion.py`, `tests/test_fever_loader.py`, `tests/test_evidence_retriever.py`: original module tests.

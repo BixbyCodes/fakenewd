@@ -346,6 +346,19 @@ class InterpretationTests(unittest.TestCase):
         out = analysis.interpret(self.classifier("REAL"), None, {"status": "index_unavailable"})
         self.assertIn("not checked", out["headline"])
 
+    def test_result_headline_follows_evidence_only(self):
+        titles = {d: analysis.evidence_result(self.evidence(d, supports=1, refutes=1))["title"]
+                  for d in ("SUPPORTED", "REFUTED", "CONFLICTING", "INSUFFICIENT")}
+        self.assertEqual(titles, {"SUPPORTED": "Supported by Wikipedia",
+                                  "REFUTED": "Contradicted by Wikipedia",
+                                  "CONFLICTING": "Mixed evidence",
+                                  "INSUFFICIENT": "Can't verify"})
+
+    def test_result_headline_never_claims_unrun_check(self):
+        for status in ("index_unavailable", "retrieval_unavailable", "retrieved_not_assessed", "error"):
+            self.assertEqual(analysis.evidence_result({"status": status})["title"], "Not checked")
+        self.assertEqual(analysis.evidence_result({"status": "no_candidates"})["title"], "Can't verify")
+
     def test_llm_does_not_override_classifier(self):
         llm = {"verdict": "fake", "model": "m"}
         out = analysis.interpret(self.classifier("REAL"), llm, {"status": "index_unavailable"})

@@ -30,6 +30,11 @@ logger = logging.getLogger("eafnd.analysis")
 
 EVIDENCE_CLAIM_MAX_WORDS = 60
 
+# Below this length the interface does not colour the classifier label as a
+# verdict: the classifier learned the style of full ISOT articles. This is a
+# display choice, not a measured accuracy threshold.
+STYLE_SIGNAL_MIN_WORDS = 100
+
 
 class InputError(ValueError):
     """Invalid user input. The message is safe to display."""
@@ -221,6 +226,30 @@ def _missing_key():
     return LLMUnavailable(
         "GROQ_API_KEY is not configured, so LLM-based components are disabled."
     )
+
+
+def evidence_result(evidence):
+    """The headline result shown first. Based only on retrieved evidence."""
+    evidence = evidence or {}
+    status = evidence.get("status")
+    direction = evidence.get("direction") if status == "completed" else None
+    counts = evidence.get("counts") or {}
+
+    if direction == "SUPPORTED":
+        return {"title": "Supported by Wikipedia", "tone": "supports",
+                "detail": "{} retrieved sentence(s) support the claim.".format(counts.get("SUPPORTS", 0))}
+    if direction == "REFUTED":
+        return {"title": "Contradicted by Wikipedia", "tone": "refutes",
+                "detail": "{} retrieved sentence(s) contradict the claim.".format(counts.get("REFUTES", 0))}
+    if direction == "CONFLICTING":
+        return {"title": "Mixed evidence", "tone": "uncertain",
+                "detail": "{} sentence(s) support and {} contradict the claim.".format(
+                    counts.get("SUPPORTS", 0), counts.get("REFUTES", 0))}
+    if direction == "INSUFFICIENT" or status in ("no_candidates", "no_sentences"):
+        return {"title": "Can't verify", "tone": "uncertain",
+                "detail": "No retrieved sentence settles the claim. This does not mean it is true or false."}
+    return {"title": "Not checked", "tone": "neutral",
+            "detail": "The evidence check did not complete, so the claim has not been verified."}
 
 
 def interpret(classifier, llm, evidence):

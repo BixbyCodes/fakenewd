@@ -35,13 +35,21 @@ FIELDS = {
 
 SYSTEM_PROMPT = (
     "Analyze the supplied news text as a cautious research "
-    "annotation assistant. Do not decide truth without evidence. "
-    "Use verdict real, fake, or uncertain. Scores must be "
-    "numbers between 0 and 1. Source credibility measures "
-    "whether a source is identified in the text, not whether "
-    "you personally trust it. Do not invent information. "
-    "Return one JSON object only, with exactly these keys: "
-    "verdict, plausibility, verifiability, "
+    "annotation assistant. You see only the submitted text and "
+    "have no web access or external sources. Judge only the text "
+    "itself: internal consistency, specificity, sourcing, and "
+    "sensational language. Never claim a statement is "
+    "uncorroborated, unverified by outside sources, or "
+    "contradicted by known facts. Use verdict real, fake, or "
+    "uncertain: if the text is specific and plausible but cannot "
+    "be verified from the text alone, use uncertain; use fake "
+    "only when the text itself shows clear signs such as "
+    "self-contradiction, impossible content, or obvious "
+    "fabrication cues. Scores must be numbers between 0 and 1. "
+    "Source credibility measures whether a source is identified "
+    "in the text, not whether you personally trust it. Do not "
+    "invent information. Return one JSON object only, with "
+    "exactly these keys: verdict, plausibility, verifiability, "
     "source_credibility, rationale. No markdown."
 )
 
@@ -98,7 +106,7 @@ def extract_one(text, client):
         temperature=0,
         reasoning_effort="low",
         max_completion_tokens=1200,
-        response_format={"type": "json_object"},
+        # response_format={"type": "json_object"},
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": str(text)[:TEXT_LIMIT]},

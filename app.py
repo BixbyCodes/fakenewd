@@ -22,7 +22,13 @@ for _name in ("GROQ_API_KEY", "GROQ_MODEL", "EAFND_WIKI_INDEX", "EAFND_EVIDENCE_
         except Exception:  # no secrets file configured
             pass
 
-from src.analysis import InputError, capability_status, run_analysis  # noqa: E402
+from src.analysis import (  # noqa: E402
+    STYLE_SIGNAL_MIN_WORDS,
+    InputError,
+    capability_status,
+    evidence_result,
+    run_analysis,
+)
 from src.config import MAX_INPUT_CHARS  # noqa: E402
 from src.predict import load_models  # noqa: E402
 
@@ -282,23 +288,42 @@ def render_input():
     return submitted, headline, body
 
 
+def render_result(evidence):
+    section(1, "Result from evidence")
+    result = evidence_result(evidence)
+    claim = (evidence or {}).get("claim_assessed")
+    checked = '<div class="ea-sub">Claim checked: <em>{}</em></div>'.format(esc(claim)) if claim else ""
+    st.markdown(
+        '<div class="ea-card ea-verdict {tone}"><div class="ea-big {tone}">{title}</div>'
+        '<div class="ea-sub">{detail}</div>{checked}</div>'.format(
+            tone=esc(result["tone"]), title=esc(result["title"]),
+            detail=esc(result["detail"]), checked=checked),
+        unsafe_allow_html=True,
+    )
+    st.caption("An AI model's reading of retrieved Wikipedia sentences. It can be wrong: "
+               "check the sentences below. For long articles only the claim shown is checked.")
+
+
 def render_classifier(result):
-    section(1, "Classifier prediction")
+    section(3, "Classifier prediction")
     if result is None:
         st.error("The trained classifier could not be run. The remaining sections may still be useful.")
         return
-    style = LABEL_STYLE[result["prediction"]]
+    short = result["input_words"] < STYLE_SIGNAL_MIN_WORDS
+    style = "neutral" if short else LABEL_STYLE[result["prediction"]]
+    kicker = ("Writing-style signal only · not reliable for text under {} words".format(
+        STYLE_SIGNAL_MIN_WORDS) if short else "Predicted class from writing style (not a fact check)")
     acc = result.get("recorded_test_accuracy")
     st.markdown(
         """
         <div class="ea-card">
-          <div class="ea-kicker">Predicted class</div>
+          <div class="ea-kicker">{kicker}</div>
           <div class="ea-big {style}">{pred}</div>
           <div class="ea-sub">{prob:.1f}% model probability for this class ·
             {model} trained on ISOT{acc} · {agree}</div>
         </div>
         """.format(
-            style=style, pred=esc(result["prediction"]), prob=result["confidence"],
+            kicker=esc(kicker), style=style, pred=esc(result["prediction"]), prob=result["confidence"],
             model=esc(result["model"]),
             acc=" (held-out ISOT test accuracy {:.1f}%)".format(acc * 100) if acc else "",
             agree=esc(result["model_agreement"]),
@@ -308,7 +333,7 @@ def render_classifier(result):
     for text in result["reliability_notes"]:
         note(text)
 
-    section(2, "Probability breakdown")
+    section(4, "Probability breakdown")
     fake, real = result["fake_probability"], result["real_probability"]
     st.markdown(
         """
@@ -334,7 +359,7 @@ def render_classifier(result):
 
 
 def render_article(report):
-    section(3, "Submitted text")
+    section(5, "Submitted text")
     info = report["input"]
     st.markdown('<div class="ea-article">{}</div>'.format(esc(info["text"])), unsafe_allow_html=True)
     st.caption("{:,} words · {:,} characters · shown exactly as analyzed (whitespace normalized).".format(
@@ -347,7 +372,7 @@ def unavailable(component, what):
 
 
 def render_event(event, component):
-    section(4, "Event and entity extraction")
+    section(6, "Event and entity extraction")
     if event is None:
         unavailable(component, "Event extraction")
         return
@@ -395,7 +420,7 @@ def meter(label, value, help_text):
 
 
 def render_llm(llm, component):
-    section(5, "LLM assessment")
+    section(7, "LLM assessment")
     if llm is None:
         unavailable(component, "LLM assessment")
         return
@@ -462,7 +487,7 @@ def evidence_html(item, backend, show_title=False):
 
 
 def render_evidence(evidence, component):
-    section(6, "Evidence verification")
+    section(2, "Evidence verification")
     status = evidence.get("status")
     backend = evidence.get("backend")
     if status in ("index_unavailable", "retrieval_unavailable"):
@@ -553,7 +578,7 @@ def render_evidence(evidence, component):
 
 
 def render_interpretation(interp):
-    section(7, "Interpretation")
+    section(8, "Interpretation")
     review = ""
     if interp["human_review"]:
         title = "Human review strongly recommended" if interp["review_level"] == "strong" \
@@ -571,7 +596,7 @@ def render_interpretation(interp):
 
 
 def render_technical(report):
-    section(8, "Technical details")
+    section(9, "Technical details")
     with st.expander("Component status and timings"):
         st.dataframe(
             [{"Component": name, "Status": c["status"],
@@ -609,11 +634,12 @@ def main():
 
     report = st.session_state.get("report")
     if report:
+        render_result(report["evidence"])
+        render_evidence(report["evidence"], report["components"]["evidence"])
         render_classifier(report["classifier"])
         render_article(report)
         render_event(report["event"], report["components"]["event"])
         render_llm(report["llm"], report["components"]["llm"])
-        render_evidence(report["evidence"], report["components"]["evidence"])
         render_interpretation(report["interpretation"])
         render_technical(report)
 
